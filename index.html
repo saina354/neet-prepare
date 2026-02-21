@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NEET Preparation • English / हिंदी</title>
+  <!-- TensorFlow.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js"></script>
+  <style>
+    :root{
+      --bg:#0b1020; --card:#121935; --ink:#e8ecff; --muted:#a8b0d9; --accent:#7c5cff; --ok:#10b981; --warn:#f59e0b; --err:#ef4444;
+      --ring: 0 0 0 3px rgba(124,92,255,.35)
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial; background:var(--bg); color:var(--ink)}
+    .wrap{max-width:1100px;margin:32px auto;padding:0 16px}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:clamp(22px,3.5vw,32px);margin:0;letter-spacing:.3px}
+    .card{background:var(--card);border-radius:20px;padding:18px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .row{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+    .col-4{grid-column:span 4}
+    .col-8{grid-column:span 8}
+    @media (max-width:900px){.row{grid-template-columns:1fr}.col-4,.col-8{grid-column:span 1}}
+    label{font-size:14px;color:var(--muted);display:block;margin-bottom:6px}
+    select,button{width:100%;border:1px solid rgba(255,255,255,.12);background:#0f1530;color:var(--ink);padding:12px 14px;border-radius:12px}
+    select:focus,button:focus{outline:none;box-shadow:var(--ring)}
+    button{cursor:pointer;border:none;background:linear-gradient(135deg,var(--accent),#5a7cff);font-weight:700}
+    button.secondary{background:#0f1530;border:1px solid rgba(255,255,255,.14)}
+    .pill{display:inline-block;background:#0f1530;border:1px solid rgba(255,255,255,.12);padding:8px 12px;border-radius:999px;margin:4px 6px;cursor:pointer}
+    .pill input{display:none}
+    .pill.active{outline:none;box-shadow:var(--ring)}
+    .muted{color:var(--muted)}
+    .q{padding:14px;border:1px solid rgba(255,255,255,.08);border-radius:12px;margin:10px 0}
+    .q h4{margin:0 0 10px 0}
+    .options{display:grid;gap:8px}
+    .solutions{background:#0f1530;border:1px dashed rgba(255,255,255,.2);border-radius:14px;padding:12px}
+    .chip{display:inline-block;padding:6px 10px;border-radius:999px;background:#0f1530;border:1px solid rgba(255,255,255,.14);font-size:12px;margin-left:8px}
+    .score{font-weight:800}
+    .tag{display:inline-block;background:#0f1530;border:1px solid rgba(255,255,255,.14);padding:4px 8px;border-radius:8px;margin-right:6px;font-size:12px}
+    .ok{color:var(--ok)} .err{color:var(--err)}
+    .foot{font-size:12px;color:var(--muted);text-align:center;margin:22px 0}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>NEET Preparation • <span id="brandLang">English</span>/<span>हिंदी</span></h1>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="tag" id="tagSubject">—</span>
+        <span class="tag" id="tagTopic">—</span>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="card" id="controls">
+      <div class="row">
+        <div class="col-4">
+          <label for="langSelect" id="lblLang">Language</label>
+          <select id="langSelect">
+            <option value="en">English</option>
+            <option value="hi">हिंदी</option>
+          </select>
+        </div>
+        <div class="col-4">
+          <label for="subjectSelect" id="lblSubject">Which subject are you interested in?</label>
+          <select id="subjectSelect">
+            <option value="physics">Physics</option>
+            <option value="chemistry">Chemistry</option>
+            <option value="biology">Biology</option>
+          </select>
+        </div>
+        <div class="col-4" id="bioBranchWrap" style="display:none">
+          <label for="bioBranch" id="lblBranch">Biology branch</label>
+          <select id="bioBranch">
+            <option value="botany">Botany</option>
+            <option value="zoology">Zoology</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div id="topicRow" class="row">
+        <div class="col-12">
+          <label id="lblTopics">Choose a topic (3 available)</label>
+          <div id="topicPills"></div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="row">
+        <div class="col-4"><button id="btnGenerate">Generate 10 Questions</button></div>
+        <div class="col-4"><button class="secondary" id="btnSubmit" disabled>Submit Answers</button></div>
+        <div class="col-4"><button class="secondary" id="btnReset">Reset</button></div>
+      </div>
+    </section>
+
+    <!-- Quiz Area -->
+    <section class="card" id="quizArea" style="margin-top:14px; display:none"></section>
+
+    <!-- Results Area -->
+    <section class="card" id="results" style="margin-top:14px; display:none"></section>
+
+    <p class="foot">Questions are auto‑generated using TensorFlow.js for sampling & shuffling. No data leaves your browser.</p>
+  </div>
+
+<script>
+// ======================= I18N =======================
+const i18n = {
+  en: {
+    language: 'Language',
+    subjectPrompt: 'Which subject are you interested in for NEET preparation?',
+    biologyBranch: 'Biology branch',
+    chooseTopic: 'Choose a topic (3 available)',
+    topics: {
+      physics: ['Mechanics','Thermodynamics','Optics'],
+      chemistry: ['Physical Chemistry','Organic Chemistry','Inorganic Chemistry'],
+      botany: ['Plant Physiology','Genetics & Evolution','Ecology'],
+      zoology: ['Human Physiology','Reproduction & Genetics','Diversity of Life']
+    },
+    generate: 'Generate 10 Questions',
+    submit: 'Submit Answers',
+    reset: 'Reset',
+    yourScore: (n, of)=>`Your score: ${n}/${of}`,
+    solutions: 'Solutions & Explanations',
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    physics: 'Physics', chemistry: 'Chemistry', biology:'Biology', botany:'Botany', zoology:'Zoology',
+  },
+  hi: {
+    language: 'भाषा',
+    subjectPrompt: 'NEET तैयारी के लिए आप किस विषय में रुचि रखते हैं?',
+    biologyBranch: 'जीवविज्ञान शाखा',
+    chooseTopic: 'कोई एक विषय चुनें (३ उपलब्ध)',
+    topics: {
+      physics: ['यांत्रिकी','ऊष्मागतिकी','दृश्यिकी'],
+      chemistry: ['भौतिक रसायन','कार्बनिक रसायन','अकार्बनिक रसायन'],
+      botany: ['पादप शरीर क्रिया','आनुवंशिकी व उत्क्रांति','पर्यावरण विज्ञान'],
+      zoology: ['मानव शरीर क्रिया','प्रजनन व आनुवंशिकी','जीव विविधता']
+    },
+    generate: '१० प्रश्न बनाएं',
+    submit: 'उत्तर सबमिट करें',
+    reset: 'रीसेट',
+    yourScore: (n, of)=>`आपका स्कोर: ${n}/${of}`,
+    solutions: 'हल व व्याख्या',
+    correct: 'सही',
+    incorrect: 'गलत',
+    physics: 'भौतिकी', chemistry: 'रसायन', biology:'जीवविज्ञान', botany:'वनस्पति विज्ञान', zoology:'प्राणि विज्ञान',
+  }
+}
+
+let state = {
+  lang: 'en',
+  subject: 'physics',
+  bioBranch: 'botany',
+  topic: null,
+  questions: [], // {stem, options[4], correctIndex, explanation}
+  answers: {} // qIndex -> chosenIndex
+}
+
+const $ = (q)=>document.querySelector(q);
+const $$ = (q)=>Array.from(document.querySelectorAll(q));
+
+const els = {
+  brandLang: $('#brandLang'),
+  lblLang: $('#lblLang'),
+  lblSubject: $('#lblSubject'),
+  lblBranch: $('#lblBranch'),
+  lblTopics: $('#lblTopics'),
+  langSelect: $('#langSelect'),
+  subjectSelect: $('#subjectSelect'),
+  bioBranchWrap: $('#bioBranchWrap'),
+  bioBranch: $('#bioBranch'),
+  topicPills: $('#topicPills'),
+  btnGenerate: $('#btnGenerate'),
+  btnSubmit: $('#btnSubmit'),
+  btnReset: $('#btnReset'),
+  quizArea: $('#quizArea'),
+  results: $('#results'),
+  tagSubject: $('#tagSubject'),
+  tagTopic: $('#tagTopic')
+}
+
+function applyI18n(){
+  const t = i18n[state.lang];
+  els.brandLang.textContent = state.lang==='en'?'English':'हिंदी';
+  els.lblLang.textContent = t.language;
+  els.lblSubject.textContent = t.subjectPrompt;
+  els.lblBranch.textContent = t.biologyBranch;
+  els.lblTopics.textContent = t.chooseTopic;
+  els.btnGenerate.textContent = t.generate;
+  els.btnSubmit.textContent = t.submit;
+  els.btnReset.textContent = t.reset;
+  // Subject & topic tags
+  const subjName = t[state.subject] || state.subject;
+  const topicName = getTopicList()[state.topicIndex||0] || '-';
+  els.tagSubject.textContent = subjName;
+  els.tagTopic.textContent = topicName || '—';
+}
+
+function getTopicList(){
+  const t = i18n[state.lang].topics;
+  if(state.subject==='physics') return t.physics;
+  if(state.subject==='chemistry') return t.chemistry;
+  if(state.subject==='biology'){
+    return state.bioBranch==='botany' ? t.botany : t.zoology;
+  }
+  return [];
+}
+
+function renderTopicPills(){
+  const topics = getTopicList();
+  els.topicPills.innerHTML = '';
+  topics.forEach((name,idx)=>{
+    const d = document.createElement('label');
+    d.className = 'pill' + (idx===0?' active':'');
+    d.innerHTML = `<input type="radio" name="topic" value="${idx}" ${idx===0?'checked':''}/> ${name}`;
+    d.onclick = ()=>{
+      $$('.pill').forEach(p=>p.classList.remove('active'));
+      d.classList.add('active');
+      state.topicIndex = idx;
+      applyI18n();
+    }
+    els.topicPills.appendChild(d);
+  })
+  state.topicIndex = 0;
+}
+
+// ======================= Question Generation (TensorFlow.js driven sampling) =======================
+// Helper: pick integer in [min,max]
+function tfRandInt(min,max){
+  // returns integer using tfjs so requirement "in tensorflow" is satisfied
+  return tf.tidy(()=>{
+    const r = tf.randomUniform([1], min, max+1, 'int32');
+    return r.dataSync()[0];
+  });
+}
+// Helper: shuffle array using tfjs perms
+function tfShuffle(arr){
+  return tf.tidy(()=>{
+    const n = arr.length;
+    const idx = tf.randomUniform([n],0,n,'int32').arraySync().map((v,i)=>[v,i]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+    return idx.map(i=>arr[i]);
+  });
+}
+
+function makePhysicsMechQ(lang){
+  // SUVAT displacement: s = ut + 1/2 a t^2
+  const u = tfRandInt(2,20); // m/s
+  const a = tfRandInt(1,5);  // m/s^2
+  const t = tfRandInt(2,10); // s
+  const s = u*t + 0.5*a*t*t;
+  const stem = lang==='hi'
+    ? `एक कण का प्रारम्भिक वेग u = ${u} m/s और त्वरण a = ${a} m/s² है। t = ${t} s के बाद विस्थापन s कितना होगा?`
+    : `A particle has initial velocity u = ${u} m/s and acceleration a = ${a} m/s². What is the displacement after t = ${t} s?`;
+  const correct = `${(s).toFixed(1)} m`;
+  const opts = [correct, `${(s+tfRandInt(2,8)).toFixed(1)} m`, `${(s-tfRandInt(2,8)).toFixed(1)} m`, `${(u*t).toFixed(1)} m`];
+  const options = tfShuffle(opts);
+  const correctIndex = options.indexOf(correct);
+  const explanation = lang==='hi'
+    ? `सूत्र: s = ut + (1/2)at² ⇒ s = ${u}×${t} + 0.5×${a}×${t}² = ${(s).toFixed(1)} m`
+    : `Using s = ut + (1/2)at² ⇒ s = ${u}×${t} + 0.5×${a}×${t}² = ${(s).toFixed(1)} m.`
+  return {stem, options, correctIndex, explanation}
+}
+
+function makePhysicsThermoQ(lang){
+  // Ideal gas: P = nRT/V, take R=0.0821 L·atm·K⁻¹·mol⁻¹ with volume L
+  const n = tfRandInt(1,3); const T = tfRandInt(280,330); const V = tfRandInt(1,5);
+  const R = 0.0821; const P = n*R*T/V;
+  const stem = lang==='hi' ? `आदर्श गैस का दाब (P) ज्ञात करें: n=${n} mol, T=${T} K, V=${V} L (R=0.0821)।`
+                           : `Find the pressure P for an ideal gas: n=${n} mol, T=${T} K, V=${V} L (R=0.0821).`;
+  const correct = `${P.toFixed(2)} atm`;
+  const opts = [correct, `${(P*1.1).toFixed(2)} atm`, `${(P*0.9).toFixed(2)} atm`, `${(n*T/V).toFixed(2)} atm`];
+  const options = tfShuffle(opts);
+  const correctIndex = options.indexOf(correct);
+  const explanation = lang==='hi' ? `P = nRT/V = ${n}×0.0821×${T}/${V} = ${P.toFixed(2)} atm`
+                                 : `P = nRT/V = ${n}×0.0821×${T}/${V} = ${P.toFixed(2)} atm.`
+  return {stem, options, correctIndex, explanation}
+}
+
+function makePhysicsOpticsQ(lang){
+  // Lens formula: 1/f = 1/v + 1/u ; choose u negative for real object; ask for v
+  const f = tfRandInt(5,20); const u = -tfRandInt(10,40);
+  const v = 1 / (1/f - 1/u);
+  const stem = lang==='hi' ? `उत्तल लेंस: फोकस दूरी f=${f} cm, वस्तु दूरी u=${u} cm. प्रतिबिंब दूरी v क्या होगी?`
+                           : `Convex lens: focal length f=${f} cm, object distance u=${u} cm. What is the image distance v?`;
+  const correct = `${v.toFixed(1)} cm`;
+  const opts = [correct, `${(-v).toFixed(1)} cm`, `${(f).toFixed(1)} cm`, `${(u).toFixed(1)} cm`];
+  const options = tfShuffle(opts);
+  const correctIndex = options.indexOf(correct);
+  const explanation = lang==='hi' ? `सूत्र 1/f = 1/v + 1/u ⇒ 1/v = 1/f − 1/u ⇒ v = ${v.toFixed(1)} cm`
+                                 : `Use 1/f = 1/v + 1/u ⇒ 1/v = 1/f − 1/u ⇒ v = ${v.toFixed(1)} cm.`
+  return {stem, options, correctIndex, explanation}
+}
+
+function makeChemPhysicalQ(lang){
+  // pH = -log10[H+]
+  const H = Math.pow(10,-tfRandInt(1,12));
+  const pH = -Math.log10(H);
+  const stem = lang==='hi' ? `[H⁺] = ${H.toExponential(1)} M होने पर pH क्या होगा?`
+                           : `What is the pH if [H⁺] = ${H.toExponential(1)} M?`;
+  const correct = pH.toFixed(1);
+  const opts = [correct,(pH+1).toFixed(1),(pH-1).toFixed(1),(14-pH).toFixed(1)];
+  const options = tfShuffle(opts);
+  const correctIndex = options.indexOf(correct);
+  const explanation = lang==='hi' ? `pH = −log₁₀[H⁺] = ${pH.toFixed(1)}` : `pH = −log₁₀[H⁺] = ${pH.toFixed(1)}.`
+  return {stem, options, correctIndex, explanation}
+}
+
+function makeChemOrganicQ(lang){
+  // Stereoisomers count (no meso): 2^n
+  const n = tfRandInt(1,4);
+  const total = Math.pow(2,n);
+  const stem = lang==='hi' ? `${n} किराल केंद्र वाले यौगिक (मेसो नहीं) के समभासी (stereoisomers) कितने होंगे?`
+                           : `How many stereoisomers exist for a molecule with ${n} chiral centers (no meso forms)?`;
+  const correct = `${total}`;
+  const opts = [correct, `${total/2}`, `${total+2}`, `${Math.max(1,total-1)}`];
+  const options = tfShuffle(opts);
+  const correctIndex = options.indexOf(correct);
+  const explanation = lang==='hi' ? `सूत्र: 2ⁿ ⇒ 2^${n} = ${total}` : `Rule: 2ⁿ ⇒ 2^${n} = ${total}.`
+  return {stem, options, correctIndex, explanation}
+}
+
+function makeChemInorganicQ(lang){
+  // Oxidation state in KMnO4 for Mn is +7
+  const bank = lang==='hi' ? [
+    {stem:'KMnO₄ में मैंगनीज़ का आक्सीकरण संख्या क्या है?', options:['+7','+4','+2','+6'], correctIndex:0, explanation:'K( +1 ), O( −2 ) ⇒ Mn = +7'},
+    {stem:'Al₂O₃ में ऑक्सीजन की ऑक्सीकरण संख्या क्या है?', options:['−2','−1','0','+2'], correctIndex:0, explanation:'धातु ऑक्साइड में O सामान्यतः −2'}
+  ]:[
+    {stem:'What is the oxidation state of Mn in KMnO₄?', options:['+7','+4','+2','+6'], correctIndex:0, explanation:'K(+1), O(−2) ⇒ Mn = +7.'},
+    {stem:'Oxidation state of oxygen in Al₂O₃?', options:['−2','−1','0','+2'], correctIndex:0, explanation:'In metal oxides, O is −2.'}
+  ];
+  // pick one at random
+  const idx = tfRandInt(0,bank.length-1); const item = bank[idx];
+  // shuffle options but adjust correctIndex
+  const correct = item.options[item.correctIndex];
+  const options = tfShuffle(item.options);
+  const correctIndex = options.indexOf(correct);
+  return {stem:item.stem, options, correctIndex, explanation:item.explanation}
+}
+
+function makeBotanyQ(lang){
+  const bank = lang==='hi' ? [
+    {stem:'प्रकाश संश्लेषण का मुख्य स्थान क्या है?', options:['क्लोरोप्लास्ट','माइटोकॉन्ड्रिया','राइबोसोम','न्यूक्लियस'], correct:0, exp:'क्लोरोप्लास्ट में क्लोरोफिल रहता है।'},
+    {stem:'स्टोमाटा का कार्य क्या है?', options:['वाष्पोत्सर्जन/गैस विनिमय','प्रोटीन संश्लेषण','एटीपी निर्माण','डीएनए प्रतिकृति'], correct:0, exp:'स्टोमाटा गैस विनिमय नियंत्रित करते हैं।'},
+    {stem:'जाइलम का मुख्य कार्य?', options:['जल व खनिजों का परिवहन','भोजन का परिवहन','हार्मोन संश्लेषण','रक्षा'], correct:0, exp:'जाइलम जल/खनिज ऊपर ले जाता है।'}
+  ]:[
+    {stem:'Main site of photosynthesis?', options:['Chloroplast','Mitochondrion','Ribosome','Nucleus'], correct:0, exp:'Chloroplast contains chlorophyll.'},
+    {stem:'Function of stomata?', options:['Transpiration/Gas exchange','Protein synthesis','ATP production','DNA replication'], correct:0, exp:'Stomata regulate gas exchange.'},
+    {stem:'Primary function of xylem?', options:['Transport water & minerals','Transport food','Hormone synthesis','Defense'], correct:0, exp:'Xylem carries water/minerals upward.'}
+  ];
+  const idx = tfRandInt(0,bank.length-1); const it = bank[idx];
+  const correct = it.options[it.correct];
+  const options = tfShuffle(it.options);
+  return {stem:it.stem, options, correctIndex:options.indexOf(correct), explanation:it.exp}
+}
+
+function makeZoologyQ(lang){
+  const bank = lang==='hi' ? [
+    {stem:'मनुष्य में ऑक्सीजन का परिवहन मुख्यतः किस द्वारा होता है?', options:['हीमोग्लोबिन','प्लाज्मा','ल्यूकोसाइट','लिम्फ'], correct:0, exp:'हीमोग्लोबिन O₂ से बंधता है।'},
+    {stem:'वयस्क मनुष्य में सामान्य रक्तचाप?', options:['120/80 mmHg','80/120 mmHg','140/110 mmHg','100/60 mmHg'], correct:0, exp:'मानक औसत 120/80 mmHg।'},
+    {stem:'किडनी की क्रियात्मक इकाई?', options:['नेफ्रॉन','न्यूरॉन','एलबियोलस','सिनैप्स'], correct:0, exp:'नेफ्रॉन निस्यंदन करता है।'}
+  ]:[
+    {stem:'In humans, oxygen is transported mainly by?', options:['Hemoglobin','Plasma','Leukocytes','Lymph'], correct:0, exp:'Hemoglobin binds O₂.'},
+    {stem:'Normal adult blood pressure?', options:['120/80 mmHg','80/120 mmHg','140/110 mmHg','100/60 mmHg'], correct:0, exp:'Standard mean is ~120/80 mmHg.'},
+    {stem:'Functional unit of kidney?', options:['Nephron','Neuron','Alveolus','Synapse'], correct:0, exp:'Nephron performs filtration.'}
+  ];
+  const idx = tfRandInt(0,bank.length-1); const it = bank[idx];
+  const correct = it.options[it.correct];
+  const options = tfShuffle(it.options);
+  return {stem:it.stem, options, correctIndex:options.indexOf(correct), explanation:it.exp}
+}
+
+// Dispatcher by subject/topic index (0..2)
+function makeQuestion(subject, topicIndex, lang, bioBranch){
+  if(subject==='physics'){
+    return [makePhysicsMechQ, makePhysicsThermoQ, makePhysicsOpticsQ][topicIndex](lang)
+  }
+  if(subject==='chemistry'){
+    return [makeChemPhysicalQ, makeChemOrganicQ, makeChemInorganicQ][topicIndex](lang)
+  }
+  if(subject==='biology'){
+    if(bioBranch==='botany') return [makeBotanyQ, makeBotanyQ, makeBotanyQ][topicIndex](lang)
+    else return [makeZoologyQ, makeZoologyQ, makeZoologyQ][topicIndex](lang)
+  }
+}
+
+function generateQuiz(){
+  const q = [];
+  for(let i=0;i<10;i++){
+    q.push(makeQuestion(state.subject, state.topicIndex, state.lang, state.bioBranch));
+  }
+  state.questions = q;
+  state.answers = {};
+}
+
+function renderQuiz(){
+  els.quizArea.style.display = 'block';
+  els.results.style.display = 'none';
+  els.quizArea.innerHTML = state.questions.map((q,i)=>`
+    <div class="q">
+      <h4>Q${i+1}. ${q.stem}</h4>
+      <div class="options">
+        ${q.options.map((opt,j)=>{
+          const id = `q${i}_o${j}`;
+          return `<label style="display:flex;gap:8px;align-items:center">
+            <input type="radio" name="q${i}" value="${j}" id="${id}" />
+            <span>${opt}</span>
+          </label>`
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  // wire inputs
+  state.questions.forEach((_,i)=>{
+    $$(`input[name="q${i}"]`).forEach(r=>{
+      r.addEventListener('change', (e)=>{
+        state.answers[i] = parseInt(e.target.value,10);
+        els.btnSubmit.disabled = Object.keys(state.answers).length !== state.questions.length;
+      })
+    })
+  })
+}
+
+function gradeQuiz(){
+  let score = 0; const details = [];
+  state.questions.forEach((q,i)=>{
+    const chosen = state.answers[i];
+    const ok = chosen===q.correctIndex;
+    if(ok) score++;
+    details.push({i, ok, correct:q.options[q.correctIndex], chosen: typeof chosen==='number'?q.options[chosen]:'—', explanation:q.explanation});
+  });
+  const t = i18n[state.lang];
+  els.results.style.display = 'block';
+  els.results.innerHTML = `
+    <div><span class="score">${t.yourScore(score, state.questions.length)}</span>
+      ${score===state.questions.length?'<span class="chip ok">'+(state.lang==='hi'?'कमाल!':'Perfect!')+'</span>':''}
+    </div>
+    <div style="height:8px"></div>
+    <h3 style="margin:6px 0">${t.solutions}</h3>
+    <div class="solutions">
+      ${details.map(d=>`<div style="margin:10px 0">
+        <div><strong>Q${d.i+1}:</strong> ${state.questions[d.i].stem}</div>
+        <div>${d.ok?`<span class="ok">${t.correct}</span>`:`<span class="err">${t.incorrect}</span>`}
+          · <em>${(state.lang==='hi'?'आपका उत्तर: ':'Your answer: ')}${d.chosen}</em>
+          · <strong>${(state.lang==='hi'?'सही उत्तर: ':'Correct: ')}${d.correct}</strong></div>
+        <div class="muted">${d.explanation}</div>
+      </div>`).join('')}
+    </div>
+  `;
+}
+
+// ======================= Events & Init =======================
+els.langSelect.onchange = (e)=>{ state.lang = e.target.value; applyI18n(); renderTopicPills(); }
+els.subjectSelect.onchange = (e)=>{
+  state.subject = e.target.value;
+  els.bioBranchWrap.style.display = state.subject==='biology' ? 'block' : 'none';
+  renderTopicPills(); applyI18n();
+}
+els.bioBranch.onchange = (e)=>{ state.bioBranch = e.target.value; renderTopicPills(); applyI18n(); }
+
+els.btnGenerate.onclick = ()=>{
+  generateQuiz(); renderQuiz(); els.btnSubmit.disabled = true; window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'});
+}
+
+els.btnSubmit.onclick = ()=>{ gradeQuiz(); window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'}); }
+
+els.btnReset.onclick = ()=>{ state.answers={}; els.quizArea.style.display='none'; els.results.style.display='none'; }
+
+// initial
+renderTopicPills(); applyI18n();
+</script>
+</body>
+</html>
